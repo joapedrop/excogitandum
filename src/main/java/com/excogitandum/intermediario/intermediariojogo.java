@@ -375,4 +375,30 @@ public class intermediariojogo {
         }
         throw new SQLException("Não foi possível criar o usuário.");
     }
+
+    public void excluirSaveUnico() throws SQLException {
+    try (Connection conector = ExcogitandumConfig.getConnection()) {
+        conector.setAutoCommit(false);
+        try {
+            String[] deletes = {
+                "DELETE FROM STATUS_COMBATE WHERE id_save = ?",
+                "DELETE FROM SAVE_GERADOR WHERE id_save = ?",
+                "DELETE FROM SAVE_UPGRADE WHERE id_save = ?",
+                "DELETE FROM SLOT_SAVE WHERE id_save = ?"
+            };
+            for (String sql : deletes) {
+                try (PreparedStatement receberParam = conector.prepareStatement(sql)) {
+                    receberParam.setInt(1, SAVE_UNICO_ID);
+                    receberParam.executeUpdate();
+                }
+            }
+            conector.commit();
+        } catch (SQLException e) {
+            conector.rollback();
+            throw e;
+        } finally {
+            conector.setAutoCommit(true);
+        }
+    }
+}
 }

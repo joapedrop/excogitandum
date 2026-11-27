@@ -281,4 +281,23 @@ public class ExcogitandumController {
             estado.setVidaAtual(BigDecimal.ONE);
         }
     }
+
+    
+public boolean temSaveExistente() throws SQLException {
+    return intermediariojogo.existeSaveUnico();
+}
+
+public void criarSaveComNome(String nomeJogador) throws SQLException {
+    intermediariojogo.criarNovoSave(nomeJogador.trim());
+    carregarEProcessarOffline();
+}
+
+public void excluirSave() throws SQLException {
+    if (scheduler != null) {
+        scheduler.shutdownNow();
+        scheduler = null;
+    }
+    this.estado = null;
+    intermediariojogo.excluirSaveUnico();
+}
 }
