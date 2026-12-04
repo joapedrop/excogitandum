@@ -287,6 +287,12 @@ public boolean temSaveExistente() throws SQLException {
     return intermediariojogo.existeSaveUnico();
 }
 
+public void apagarSave() throws SQLException {
+    encerrarESalvar();
+    intermediariojogo.excluirSaveUnico();
+    this.estado = null;
+}
+
 public void criarSaveComNome(String nomeJogador) throws SQLException {
     intermediariojogo.criarNovoSave(nomeJogador.trim());
     carregarEProcessarOffline();
