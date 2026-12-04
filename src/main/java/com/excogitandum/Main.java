@@ -1,17 +1,17 @@
 package com.excogitandum;
 
 import com.excogitandum.controller.ExcogitandumController;
-import com.excogitandum.conector.ExcogitandumConfig;
-import com.excogitandum.view.TelaInicialView;
+import com.excogitandum.intermediario.intermediariojogo;
+import com.excogitandum.view.TelainicialView;
 import javax.swing.SwingUtilities;
 
 public class Main {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            ExcogitandumConfig config = new ExcogitandumConfig();
-            ExcogitandumController controller = new ExcogitandumController(config);
-            TelaInicialView telaInicial = new TelaInicialView(controller);
+            intermediariojogo intermediario = new intermediariojogo();
+            ExcogitandumController controller = new ExcogitandumController(intermediario);
+            TelainicialView telaInicial = new TelainicialView(controller);
             telaInicial.setVisible(true);
         });
     }

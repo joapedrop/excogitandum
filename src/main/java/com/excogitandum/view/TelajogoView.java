@@ -59,7 +59,7 @@ public class TelajogoView extends JFrame {
     public TelajogoView(ExcogitandumController controller) {
         this.controller = controller;
 
-        setTitle("Crônicas Medievais - Batalha");
+        setTitle("");
         setSize(760, 560);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         setLocationRelativeTo(null);
