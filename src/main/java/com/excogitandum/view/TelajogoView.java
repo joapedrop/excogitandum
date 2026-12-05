@@ -196,7 +196,7 @@ public class TelajogoView extends JFrame {
             // Verifica/executa o último salvamento no banco antes de voltar
             controller.encerrarESalvar();
 
-            TelaInicialView telaInicial = new TelaInicialView(controller);
+            TelainicialView telaInicial = new TelainicialView(controller);
             telaInicial.setVisible(true);
             dispose();
         });
@@ -223,7 +223,8 @@ public class TelajogoView extends JFrame {
             linha.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
 
             JLabel info = new JLabel(String.format("%s (Qtd: %d | +%s CPS cada)",
-                    g.getNome(), g.getQuantidadeAdquirida(), g.getCpsBase().toPlainString()));
+                    g.getNome(), g.getQuantidadeAdquirida(),
+                    controller.calcularCpsPorGerador(g).stripTrailingZeros().toPlainString()));
             JButton btnComprar = new JButton("Comprar (" + g.calcularPrecoAtual().toPlainString() + " moedas)");
 
             btnComprar.addActionListener(e -> {
@@ -356,7 +357,7 @@ public class TelajogoView extends JFrame {
             }
         }
 
-        // Fallback visual enquanto os arquivos PNG não estiverem em src/main/resources
+        // Fallback visual quando o caminho da imagem estiver vazio ou não existir.
         btnInimigoSprite.setIcon(null);
         btnInimigoSprite.setText(alvo != null ? "Atacar " + alvo.getNome() : "Atacar Inimigo");
     }

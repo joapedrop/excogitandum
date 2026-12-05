@@ -19,6 +19,8 @@ public class ExcogitandumController {
 
     private static final MathContext MC = new MathContext(34, RoundingMode.HALF_UP);
     private static final BigDecimal CUSTO_MINIMO_PRESTIGIO = new BigDecimal("10000");
+    private static final BigDecimal MULTIPLICADOR_CPS_OFFLINE = new BigDecimal("0.25");
+    private static final long LIMITE_SEGUNDOS_OFFLINE = 3_600L;
 
     private final intermediariojogo intermediariojogo;
     private EstadoJogo estado;
@@ -94,10 +96,7 @@ public class ExcogitandumController {
 
     public BigDecimal bonusPrestigio() {
         int nivel = (estado != null) ? estado.getNivelPrestigio() : 0;
-        return BigDecimal.ONE.add(
-                BigDecimal.valueOf(nivel).multiply(new BigDecimal("0.10"), MC),
-                MC
-        );
+        return BigDecimal.valueOf(2).pow(Math.max(0, nivel), MC);
     }
 
     public BigDecimal calcularDanoClique() {
@@ -127,14 +126,29 @@ public class ExcogitandumController {
             cpsBruto = cpsBruto.add(contribuicao, MC);
         }
 
+        return cpsBruto.multiply(calcularMultiplicadorCps(), MC)
+                .multiply(bonusPrestigio(), MC);
+    }
+
+    public BigDecimal calcularCpsPorGerador(Gerador gerador) {
+        if (gerador == null) {
+            return BigDecimal.ZERO;
+        }
+        return gerador.getCpsBase()
+                .multiply(calcularMultiplicadorCps(), MC)
+                .multiply(bonusPrestigio(), MC);
+    }
+
+    private BigDecimal calcularMultiplicadorCps() {
         BigDecimal multCps = BigDecimal.ONE;
-        for (Upgrade up : estado.getUpgrades()) {
-            if (up.isComprado() && "CPS".equalsIgnoreCase(up.getTipoEfeito())) {
-                multCps = multCps.multiply(up.getMultiplicador(), MC);
+        if (estado != null) {
+            for (Upgrade up : estado.getUpgrades()) {
+                if (up.isComprado() && "CPS".equalsIgnoreCase(up.getTipoEfeito())) {
+                    multCps = multCps.multiply(up.getMultiplicador(), MC);
+                }
             }
         }
-
-        return cpsBruto.multiply(multCps, MC).multiply(bonusPrestigio(), MC);
+        return multCps;
     }
 
     // RF03: Clique manual -> dano + moedas equivalentes ao dano
@@ -163,8 +177,10 @@ public class ExcogitandumController {
         if (ultimo != null) {
             long segundos = Duration.between(ultimo, agora).getSeconds();
             if (segundos > 0) {
-                long segundosEfetivos = Math.min(segundos, 86_400L);
-                processarTickCps(BigDecimal.valueOf(segundosEfetivos));
+                long segundosEfetivos = Math.min(segundos, LIMITE_SEGUNDOS_OFFLINE);
+                BigDecimal segundosComReducao = BigDecimal.valueOf(segundosEfetivos)
+                        .multiply(MULTIPLICADOR_CPS_OFFLINE, MC);
+                processarTickCps(segundosComReducao);
             }
         }
         estado.setUltimoSalvamento(agora);

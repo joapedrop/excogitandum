@@ -10,7 +10,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,7 +78,7 @@ public class intermediariojogo {
                    s.moedas_por_clique_base,
                    s.fase_atual,
                    s.nivel_prestigio,
-                   s.ultimo_salvamento
+                   UNIX_TIMESTAMP(s.ultimo_salvamento) AS ultimo_salvamento_epoch
             FROM SLOT_SAVE s
             JOIN USUARIO u ON u.id_usuario = s.id_usuario
             WHERE s.id_save = ?
@@ -100,8 +99,10 @@ public class intermediariojogo {
                 estado.setMoedasPorCliqueBase(new BigDecimal(selec.getString("moedas_por_clique_base")));
                 estado.setFaseAtual(selec.getInt("fase_atual"));
                 estado.setNivelPrestigio(selec.getInt("nivel_prestigio"));
-                Timestamp ts = selec.getTimestamp("ultimo_salvamento");
-                estado.setUltimoSalvamento(ts != null ? ts.toInstant() : Instant.now());
+                long ultimoSalvamentoEpoch = selec.getLong("ultimo_salvamento_epoch");
+                estado.setUltimoSalvamento(selec.wasNull()
+                        ? Instant.now()
+                        : Instant.ofEpochSecond(ultimoSalvamentoEpoch));
             }
 
             carregarCatalogoAlvos(conector, estado);

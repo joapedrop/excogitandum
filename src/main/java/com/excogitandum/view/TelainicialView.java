@@ -47,7 +47,7 @@ public class TelainicialView extends JFrame {
         painelBotoes.removeAll();
         try {
             if (controller.temSaveExistente()) {
-                lblStatusSave.setText("Save encontrado! Pronto para continuar sua jornada.");
+                lblStatusSave.setText("Save do jogador encontrado! Pronto para continuar sua jornada?");
 
                 JButton btnContinuar = new JButton("Continuar Jogando");
                 JButton btnApagar = new JButton("Apagar Save");
@@ -135,7 +135,7 @@ public class TelainicialView extends JFrame {
 
     private void abrirTelaJogo() {
         controller.iniciarLoopsAutomaticos();
-        TelaJogoView telaJogo = new TelaJogoView(controller);
+        TelajogoView telaJogo = new TelajogoView(controller);
         telaJogo.setVisible(true);
         dispose();
     }
