@@ -1,0 +1,105 @@
+CREATE DATABASE IF NOT EXISTS excogitandum
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+
+
+USE excogitandum;
+
+
+CREATE TABLE GERADOR_BASE (
+    id_gerador_base INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    custo_inicial VARCHAR(100) NOT NULL,
+    cps_base VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE UPGRADE_BASE (
+    id_upgrade_base INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    descricao TEXT,
+    custo VARCHAR(100) NOT NULL,
+    tipo_efeito VARCHAR(50) NOT NULL,
+    multiplicador DECIMAL(10, 4) NOT NULL
+);
+
+CREATE TABLE ALVO_BASE (
+    id_alvo_base INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    tipo_alvo VARCHAR(50) NOT NULL,
+    vida_base VARCHAR(100) NOT NULL,
+    recompensa_base_moedas VARCHAR(100) NOT NULL,
+    caminho_sprite VARCHAR(255)
+);
+
+
+CREATE TABLE USUARIO (
+    id_usuario INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(60) NOT NULL UNIQUE,
+    data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE SLOT_SAVE (
+    id_save INT PRIMARY KEY DEFAULT 1,
+    id_usuario INT NOT NULL,
+    numero_slot INT NOT NULL DEFAULT 1,
+    moedas_atuais VARCHAR(100) NOT NULL DEFAULT '0',
+    moedas_por_clique_base VARCHAR(100) NOT NULL DEFAULT '1',
+    fase_atual INT NOT NULL DEFAULT 1,
+    nivel_prestigio INT NOT NULL DEFAULT 0,
+    ultimo_salvamento TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT chk_save_unico CHECK (id_save = 1),
+    CONSTRAINT chk_slot_unico CHECK (numero_slot = 1),
+    CONSTRAINT fk_save_usuario FOREIGN KEY (id_usuario) REFERENCES USUARIO(id_usuario) ON DELETE CASCADE
+);
+
+
+CREATE TABLE SAVE_GERADOR (
+    id_save_gerador INT AUTO_INCREMENT PRIMARY KEY,
+    id_save INT NOT NULL DEFAULT 1,
+    id_gerador_base INT NOT NULL,
+    quantidade_adquirida INT NOT NULL DEFAULT 0,
+    CONSTRAINT fk_sg_save FOREIGN KEY (id_save) REFERENCES SLOT_SAVE(id_save) ON DELETE CASCADE,
+    CONSTRAINT fk_sg_gerador FOREIGN KEY (id_gerador_base) REFERENCES GERADOR_BASE(id_gerador_base),
+    CONSTRAINT uq_save_gerador UNIQUE (id_save, id_gerador_base)
+);
+
+CREATE TABLE SAVE_UPGRADE (
+    id_save INT NOT NULL DEFAULT 1,
+    id_upgrade_base INT NOT NULL,
+    comprado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_save, id_upgrade_base),
+    CONSTRAINT fk_su_save FOREIGN KEY (id_save) REFERENCES SLOT_SAVE(id_save) ON DELETE CASCADE,
+    CONSTRAINT fk_su_upgrade FOREIGN KEY (id_upgrade_base) REFERENCES UPGRADE_BASE(id_upgrade_base)
+);
+
+CREATE TABLE STATUS_COMBATE (
+    id_combate INT AUTO_INCREMENT PRIMARY KEY,
+    id_save INT NOT NULL DEFAULT 1,
+    id_alvo_base INT NOT NULL,
+    vida_atual VARCHAR(100) NOT NULL,
+    vida_maxima_escalonada VARCHAR(100) NOT NULL,
+    CONSTRAINT fk_sc_save FOREIGN KEY (id_save) REFERENCES SLOT_SAVE(id_save) ON DELETE CASCADE,
+    CONSTRAINT fk_sc_alvo FOREIGN KEY (id_alvo_base) REFERENCES ALVO_BASE(id_alvo_base),
+    CONSTRAINT uq_combate_save_alvo UNIQUE (id_save, id_alvo_base)
+);
+
+
+INSERT INTO GERADOR_BASE (nome, custo_inicial, cps_base) VALUES
+('Estagiário do Clique', '15', '1'),
+('Fábrica Automática', '100', '8'),
+('Torre Arcana', '750', '45');
+
+INSERT INTO UPGRADE_BASE (nome, descricao, custo, tipo_efeito, multiplicador) VALUES
+('Luva Reforçada', 'Aumenta moedas por clique e dano de clique vezes dois', '50', 'DANO_CLIQUE', 2.0000),
+('Óleo de Engrenagem', 'Aumenta a produção automática de moedas por segundo 1,5', '200', 'CPS', 1.5000),
+('Luva ultra Reforçada', 'Aumenta moedas por clique e dano de clique vezes quatro', '500', 'DANO_CLIQUE', 4.0000),
+('Óleo de Baleia', 'Aumenta a produção automática de moedas por segundo em 3', '2000', 'CPS', 3.0000);
+
+INSERT INTO ALVO_BASE (nome, tipo_alvo, vida_base, recompensa_base_moedas, caminho_sprite) VALUES
+('zumbi', 'COMUM', '50', '15', '/sprites/zumbi.png'),
+('esqueleto', 'COMUM', '80', '25', '/sprites/esqueleto.png'),
+('ogro', 'COMUM', '120', '40', '/sprites/ogro.png'),
+('cavalo', 'Raro', '180', '60', '/sprites/cavalo.png'),
+('guerreiro', 'Raro', '260', '90', '/sprites/guerreiro.png'),
+('dragão', 'CHEFE', '400', '150', '/sprites/dragao.png');
