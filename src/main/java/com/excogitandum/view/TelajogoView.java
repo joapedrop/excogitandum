@@ -10,7 +10,6 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.awt.Image;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -33,27 +32,28 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
 
+// Janela principal do jogo: exibe status, abas de batalha, loja, prestígio e saída para o menu
 public class TelajogoView extends JFrame {
 
-    private final ExcogitandumController controller;
+    private final ExcogitandumController controller; // Ponte entre a interface gráfica e a lógica/persistência
 
-    // Cabeçalho
+    // Cabeçalho fixo no topo com estatísticas gerais do jogador
     private JLabel lblCabecalhoStats;
 
-    // Aba Batalha
+    // Componentes da aba de Batalha
     private JLabel lblNomeRaridadeAlvo;
     private JProgressBar barraVidaAlvo;
     private JButton btnInimigoSprite;
-    private String spriteCarregadoAtual = "";
+    private String spriteCarregadoAtual = ""; // Cache do caminho do sprite para evitar recarregar a cada tick
 
-    // Aba Melhorias
+    // Contêiner dinâmico da loja (geradores e upgrades)
     private JPanel painelListaLoja;
 
-    // Aba Prestígio
+    // Componentes da aba de Prestígio
     private JLabel lblInfoPrestigio;
     private JButton btnFazerPrestigio;
 
-    // Timer visual da UI (atualiza barra de vida e moedas na tela a cada 200ms)
+    // Timer do Swing que atualiza HUD e vida do inimigo a cada 200ms
     private Timer timerInterface;
 
     public TelajogoView(ExcogitandumController controller) {
@@ -61,11 +61,12 @@ public class TelajogoView extends JFrame {
 
         setTitle("");
         setSize(760, 560);
+        // Impede fechar direto sem passar pelo salvamento customizado no WindowListener
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
 
-        // Salva automaticamente se fechar no "X" da janela
+        // Garante que fechar a janela pelo "X" salve o progresso antes de encerrar a aplicação
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
@@ -75,13 +76,13 @@ public class TelajogoView extends JFrame {
             }
         });
 
-        // Topo com status gerais
+        // Barra superior com informações do herói, economia e fase
         lblCabecalhoStats = new JLabel("", SwingConstants.CENTER);
         lblCabecalhoStats.setFont(new Font("SansSerif", Font.BOLD, 14));
         lblCabecalhoStats.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         add(lblCabecalhoStats, BorderLayout.NORTH);
 
-        // Abas principais
+        // Organização das telas em abas
         JTabbedPane abas = new JTabbedPane();
         abas.addTab("Batalha", criarAbaBatalha());
         abas.addTab("Upgrades & Geradores", criarAbaLoja());
@@ -90,18 +91,21 @@ public class TelajogoView extends JFrame {
 
         add(abas, BorderLayout.CENTER);
 
+        // Popula a loja e sincroniza os valores iniciais da tela
         reconstruirLoja();
         atualizarTela();
 
+        // Dispara atualização visual contínua a cada 200ms (ex.: ganho passivo de CPS e dano automático)
         timerInterface = new Timer(200, e -> atualizarTela());
         timerInterface.start();
     }
 
+    // Monta a aba de combate com informações do inimigo e botão clicável de ataque
     private JPanel criarAbaBatalha() {
         JPanel painel = new JPanel(new BorderLayout(10, 15));
         painel.setBorder(BorderFactory.createEmptyBorder(20, 40, 20, 40));
 
-        // Topo do inimigo: Nome + Raridade em cima, Barra de vida logo abaixo
+        // Bloco superior: nome/raridade e barra de HP
         JPanel painelTopoInimigo = new JPanel();
         painelTopoInimigo.setLayout(new BoxLayout(painelTopoInimigo, BoxLayout.Y_AXIS));
 
@@ -109,6 +113,7 @@ public class TelajogoView extends JFrame {
         lblNomeRaridadeAlvo.setFont(new Font("Serif", Font.BOLD, 20));
         lblNomeRaridadeAlvo.setAlignmentX(CENTER_ALIGNMENT);
 
+        // Escala de 0 a 1000 para representar proporção de vida com precisão sem estourar int
         barraVidaAlvo = new JProgressBar(0, 1000);
         barraVidaAlvo.setStringPainted(true);
         barraVidaAlvo.setForeground(new Color(180, 35, 35));
@@ -122,7 +127,7 @@ public class TelajogoView extends JFrame {
 
         painel.add(painelTopoInimigo, BorderLayout.NORTH);
 
-        // Centro: Botão com o sprite do inimigo
+        // Centro: GridBagLayout mantém o botão centralizado vertical e horizontalmente
         JPanel painelCentroSprite = new JPanel(new GridBagLayout());
         btnInimigoSprite = new JButton("CLIQUE PARA ATACAR!");
         btnInimigoSprite.setPreferredSize(new Dimension(260, 260));
@@ -130,6 +135,7 @@ public class TelajogoView extends JFrame {
         btnInimigoSprite.setHorizontalTextPosition(SwingConstants.CENTER);
         btnInimigoSprite.setVerticalTextPosition(SwingConstants.BOTTOM);
 
+        // Aplica dano de clique e atualiza a tela na hora para resposta imediata ao jogador
         btnInimigoSprite.addActionListener(e -> {
             controller.clicarInimigo();
             atualizarTela();
@@ -141,6 +147,7 @@ public class TelajogoView extends JFrame {
         return painel;
     }
 
+    // Cria uma área rolável para listar geradores e upgrades
     private JScrollPane criarAbaLoja() {
         painelListaLoja = new JPanel();
         painelListaLoja.setLayout(new BoxLayout(painelListaLoja, BoxLayout.Y_AXIS));
@@ -148,6 +155,7 @@ public class TelajogoView extends JFrame {
         return new JScrollPane(painelListaLoja);
     }
 
+    // Monta a aba de Prestígio (reset/ascensão por bônus permanente)
     private JPanel criarAbaPrestigio() {
         JPanel painel = new JPanel();
         painel.setLayout(new BoxLayout(painel, BoxLayout.Y_AXIS));
@@ -164,6 +172,7 @@ public class TelajogoView extends JFrame {
                 if (controller.realizarPrestigio()) {
                     JOptionPane.showMessageDialog(this,
                             "Ascensão concluída! Seu multiplicador permanente aumentou.");
+                    // Reconstroi a loja e atualiza os status após o reset do prestígio
                     reconstruirLoja();
                     atualizarTela();
                 } else {
@@ -183,17 +192,17 @@ public class TelajogoView extends JFrame {
         return painel;
     }
 
+    // Monta a aba que salva o jogo e retorna para TelainicialView
     private JPanel criarAbaVoltar() {
-        // Aba contendo exclusivamente o botão de voltar à tela inicial
         JPanel painel = new JPanel(new GridBagLayout());
         JButton btnVoltarInicio = new JButton("Salvar e Voltar para Tela Inicial");
         btnVoltarInicio.setPreferredSize(new Dimension(260, 45));
 
         btnVoltarInicio.addActionListener(e -> {
+            // Interrompe o timer antes de destruir a janela para evitar execuções órfãs
             if (timerInterface != null) {
                 timerInterface.stop();
             }
-            // Verifica/executa o último salvamento no banco antes de voltar
             controller.encerrarESalvar();
 
             TelainicialView telaInicial = new TelainicialView(controller);
@@ -205,6 +214,7 @@ public class TelajogoView extends JFrame {
         return painel;
     }
 
+    // Recria dinamicamente as linhas de Geradores e Upgrades conforme o estado atual
     private void reconstruirLoja() {
         painelListaLoja.removeAll();
         EstadoJogo estado = controller.getEstado();
@@ -212,6 +222,7 @@ public class TelajogoView extends JFrame {
             return;
         }
 
+        // Seção de Geradores (produzem moedas/CPS continuamente)
         JLabel tituloGeradores = new JLabel("=== GERADORES DE CPS ===");
         tituloGeradores.setFont(new Font("SansSerif", Font.BOLD, 14));
         painelListaLoja.add(tituloGeradores);
@@ -245,6 +256,7 @@ public class TelajogoView extends JFrame {
             painelListaLoja.add(linha);
         }
 
+        // Seção de Upgrades exclusivos (aplicam multiplicadores/efeitos)
         painelListaLoja.add(Box.createVerticalStrut(18));
         JLabel tituloUpgrades = new JLabel("=== UPGRADES EXCLUSIVOS ===");
         tituloUpgrades.setFont(new Font("SansSerif", Font.BOLD, 14));
@@ -287,12 +299,14 @@ public class TelajogoView extends JFrame {
         painelListaLoja.repaint();
     }
 
+    // Atualiza textos de estatísticas, barra de vida, sprite do inimigo e informações de prestígio
     private void atualizarTela() {
         EstadoJogo estado = controller.getEstado();
         if (estado == null) {
             return;
         }
 
+        // Formata valores numéricos para exibição compacta no cabeçalho
         String moedasFmt = estado.getMoedasAtuais().setScale(1, RoundingMode.DOWN).toPlainString();
         String cliqueFmt = controller.calcularDanoClique().setScale(1, RoundingMode.DOWN).toPlainString();
         String cpsFmt = controller.calcularCpsTotal().setScale(1, RoundingMode.DOWN).toPlainString();
@@ -302,7 +316,7 @@ public class TelajogoView extends JFrame {
                 estado.getNomeJogador(), moedasFmt, cliqueFmt, cpsFmt, estado.getFaseAtual()
         ));
 
-        // Atualiza nome, raridade, barra de vida e sprite do inimigo
+        // Atualiza dados e barra de vida do inimigo atual
         Alvo alvo = estado.getAlvoAtual();
         String nomeAlvo = (alvo != null) ? alvo.getNome() : "Inimigo";
         String raridadeAlvo = (alvo != null) ? alvo.getTipoAlvo() : "COMUM";
@@ -311,6 +325,7 @@ public class TelajogoView extends JFrame {
         BigDecimal vidaAtual = estado.getVidaAtual().max(BigDecimal.ZERO);
         BigDecimal vidaMax = estado.getVidaMaximaEscalonada().max(BigDecimal.ONE);
 
+        // Converte a proporção de vida para a faixa de 0 a 1000 da barra de progresso
         int permil = vidaAtual
                 .multiply(new BigDecimal("1000"))
                 .divide(vidaMax, 0, RoundingMode.DOWN)
@@ -325,7 +340,7 @@ public class TelajogoView extends JFrame {
 
         atualizarSpriteInimigo(alvo);
 
-        // Atualiza aba de Prestígio
+        // Atualiza dados da aba de Prestígio
         String multPrestigioFmt = controller.bonusPrestigio().setScale(2, RoundingMode.HALF_UP).toPlainString();
         lblInfoPrestigio.setText(String.format(
                 "<html><center>Prestígios realizados: <b>%d</b><br><br>"
@@ -334,6 +349,7 @@ public class TelajogoView extends JFrame {
         ));
     }
 
+    // Carrega e redimensiona a imagem do inimigo apenas quando o caminho muda
     private void atualizarSpriteInimigo(Alvo alvo) {
         String caminho = (alvo != null && alvo.getCaminhoSprite() != null)
                 ? alvo.getCaminhoSprite()
@@ -357,7 +373,7 @@ public class TelajogoView extends JFrame {
             }
         }
 
-        // Fallback visual quando o caminho da imagem estiver vazio ou não existir.
+        // Fallback em texto caso não haja imagem válida no caminho informado
         btnInimigoSprite.setIcon(null);
         btnInimigoSprite.setText(alvo != null ? "Atacar " + alvo.getNome() : "Atacar Inimigo");
     }
