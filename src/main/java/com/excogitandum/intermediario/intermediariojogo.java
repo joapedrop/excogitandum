@@ -14,10 +14,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+// Camada de persistência (JDBC): lê e grava o estado do jogo no banco de dados
 public class intermediariojogo {
 
+    // Identificador fixo usado quando o jogo opera com um único slot de save
     private static final int SAVE_UNICO_ID = 1;
 
+    // Verifica se já existe um save registrado no banco para o slot único
     public boolean existeSaveUnico() throws SQLException {
         String sql = "SELECT id_save FROM SLOT_SAVE WHERE id_save = ?";
         try (Connection conector = ExcogitandumConfig.getConnection();
@@ -29,20 +32,23 @@ public class intermediariojogo {
         }
     }
 
+    // Cria um novo save do zero dentro de uma transação atômica
     public void criarNovoSave(String username) throws SQLException {
         String nomeLimpo = username.trim();
 
         try (Connection conector = ExcogitandumConfig.getConnection()) {
-            conector.setAutoCommit(false);
+            conector.setAutoCommit(false); // Inicia transação manual
             try {
                 int idUsuario = obterOuCriarUsuario(conector, nomeLimpo);
 
+                // Garante limpeza de eventual registro anterior no mesmo slot
                 String deleteSaveAntigo = "DELETE FROM SLOT_SAVE WHERE id_save = ?";
                 try (PreparedStatement receberParam = conector.prepareStatement(deleteSaveAntigo)) {
                     receberParam.setInt(1, SAVE_UNICO_ID);
                     receberParam.executeUpdate();
                 }
 
+                // Insere estado inicial do jogador na fase 1
                 String insertSave = """
                     INSERT INTO SLOT_SAVE (
                         id_save, id_usuario, numero_slot,
@@ -59,9 +65,9 @@ public class intermediariojogo {
                 inicializarGeradoresDoSave(conector);
                 inicializarCombateFase1(conector);
 
-                conector.commit();
+                conector.commit(); // Confirma todas as alterações juntas
             } catch (SQLException e) {
-                conector.rollback();
+                conector.rollback(); // Desfaz tudo em caso de erro
                 throw e;
             } finally {
                 conector.setAutoCommit(true);
@@ -69,6 +75,7 @@ public class intermediariojogo {
         }
     }
 
+    // Reconstrói o objeto EstadoJogo completo a partir das tabelas do banco
     public EstadoJogo carregarEstadoCompleto() throws SQLException {
         String sql = """
             SELECT s.id_save,
@@ -90,7 +97,7 @@ public class intermediariojogo {
             receberParam.setInt(1, SAVE_UNICO_ID);
             try (ResultSet selec = receberParam.executeQuery()) {
                 if (!selec.next()) {
-                    return null;
+                    return null; // Nenhum save encontrado
                 }
                 estado.setIdSave(selec.getInt("id_save"));
                 estado.setIdUsuario(selec.getInt("id_usuario"));
@@ -99,12 +106,15 @@ public class intermediariojogo {
                 estado.setMoedasPorCliqueBase(new BigDecimal(selec.getString("moedas_por_clique_base")));
                 estado.setFaseAtual(selec.getInt("fase_atual"));
                 estado.setNivelPrestigio(selec.getInt("nivel_prestigio"));
+
+                // Converte timestamp UNIX em Instant para cálculo de progresso offline
                 long ultimoSalvamentoEpoch = selec.getLong("ultimo_salvamento_epoch");
                 estado.setUltimoSalvamento(selec.wasNull()
                         ? Instant.now()
                         : Instant.ofEpochSecond(ultimoSalvamentoEpoch));
             }
 
+            // Carrega dados complementares usando a mesma conexão
             carregarCatalogoAlvos(conector, estado);
             estado.getGeradores().clear();
             estado.getGeradores().addAll(carregarGeradores(conector));
@@ -115,6 +125,7 @@ public class intermediariojogo {
         return estado;
     }
 
+    // Persiste o estado atual do jogo (save principal, geradores, upgrades e combate)
     public void salvarEstadoCompleto(EstadoJogo estado) throws SQLException {
         try (Connection conector = ExcogitandumConfig.getConnection()) {
             conector.setAutoCommit(false);
@@ -137,6 +148,7 @@ public class intermediariojogo {
                     receberParam.executeUpdate();
                 }
 
+                // Atualiza quantidades de geradores em lote (upsert)
                 String upsertGerador = """
                     INSERT INTO SAVE_GERADOR (id_save, id_gerador_base, quantidade_adquirida)
                     VALUES (?, ?, ?)
@@ -152,6 +164,7 @@ public class intermediariojogo {
                     receberParam.executeBatch();
                 }
 
+                // Sincroniza upgrades comprados: limpa os anteriores e reinsere os ativos
                 String deleteUpgrades = "DELETE FROM SAVE_UPGRADE WHERE id_save = ?";
                 try (PreparedStatement receberParam = conector.prepareStatement(deleteUpgrades)) {
                     receberParam.setInt(1, SAVE_UNICO_ID);
@@ -173,6 +186,7 @@ public class intermediariojogo {
                     receberParam.executeBatch();
                 }
 
+                // Salva a vida atual e escalonada do inimigo ativo
                 if (estado.getAlvoAtual() != null) {
                     String upsertCombate = """
                         INSERT INTO STATUS_COMBATE (id_save, id_alvo_base, vida_atual, vida_maxima_escalonada)
@@ -200,6 +214,7 @@ public class intermediariojogo {
         }
     }
 
+    // Cria entradas com quantidade 0 para todos os geradores cadastrados em GERADOR_BASE
     private void inicializarGeradoresDoSave(Connection conector) throws SQLException {
         String sql = """
             INSERT INTO SAVE_GERADOR (id_save, id_gerador_base, quantidade_adquirida)
@@ -211,9 +226,10 @@ public class intermediariojogo {
         }
     }
 
+    // Configura o combate inicial contra o alvo de ID 1 na fase 1
     private void inicializarCombateFase1(Connection conector) throws SQLException {
         String vidaSql = "SELECT vida_base FROM ALVO_BASE WHERE id_alvo_base = 1";
-        String vidaBase = "50";
+        String vidaBase = "50"; // Valor padrão caso o alvo 1 não exista na tabela
         try (PreparedStatement receberParam = conector.prepareStatement(vidaSql);
              ResultSet selec = receberParam.executeQuery()) {
             if (selec.next()) {
@@ -236,6 +252,7 @@ public class intermediariojogo {
         }
     }
 
+    // Carrega todos os inimigos/alvos base e indexa por id_alvo_base no mapa do EstadoJogo
     private void carregarCatalogoAlvos(Connection conector, EstadoJogo estado) throws SQLException {
         estado.getCatalogoAlvos().clear();
         String sql = """
@@ -259,6 +276,7 @@ public class intermediariojogo {
         }
     }
 
+    // Mescla o catálogo de geradores com as quantidades adquiridas no save atual
     private List<Gerador> carregarGeradores(Connection conector) throws SQLException {
         List<Gerador> lista = new ArrayList<>();
         String sql = """
@@ -290,6 +308,7 @@ public class intermediariojogo {
         return lista;
     }
 
+    // Mescla o catálogo de upgrades com o status de compra do save atual
     private List<Upgrade> carregarUpgrades(Connection conector) throws SQLException {
         List<Upgrade> lista = new ArrayList<>();
         String sql = """
@@ -325,6 +344,7 @@ public class intermediariojogo {
         return lista;
     }
 
+    // Seleciona o alvo da fase atual (ciclo de 6 alvos) e carrega ou inicializa sua vida
     private void carregarCombateAtual(Connection conector, EstadoJogo estado) throws SQLException {
         int idAlvo = ((estado.getFaseAtual() - 1) % 6) + 1;
         Alvo alvo = estado.getCatalogoAlvos().get(idAlvo);
@@ -349,10 +369,12 @@ public class intermediariojogo {
             }
         }
 
+        // Caso ainda não haja registro de combate para esse alvo, usa a vida base padrão
         estado.setVidaMaximaEscalonada(vidaPadrao);
         estado.setVidaAtual(vidaPadrao);
     }
 
+    // Retorna o id_usuario existente para o username ou insere um novo e devolve a chave gerada
     private int obterOuCriarUsuario(Connection conector, String username) throws SQLException {
         String selectSql = "SELECT id_usuario FROM USUARIO WHERE username = ?";
         try (PreparedStatement receberParam = conector.prepareStatement(selectSql)) {
@@ -377,29 +399,30 @@ public class intermediariojogo {
         throw new SQLException("Não foi possível criar o usuário.");
     }
 
+    // Remove o save único e todas as tabelas filhas vinculadas a ele em ordem segura
     public void excluirSaveUnico() throws SQLException {
-    try (Connection conector = ExcogitandumConfig.getConnection()) {
-        conector.setAutoCommit(false);
-        try {
-            String[] deletes = {
-                "DELETE FROM STATUS_COMBATE WHERE id_save = ?",
-                "DELETE FROM SAVE_GERADOR WHERE id_save = ?",
-                "DELETE FROM SAVE_UPGRADE WHERE id_save = ?",
-                "DELETE FROM SLOT_SAVE WHERE id_save = ?"
-            };
-            for (String sql : deletes) {
-                try (PreparedStatement receberParam = conector.prepareStatement(sql)) {
-                    receberParam.setInt(1, SAVE_UNICO_ID);
-                    receberParam.executeUpdate();
+        try (Connection conector = ExcogitandumConfig.getConnection()) {
+            conector.setAutoCommit(false);
+            try {
+                String[] deletes = {
+                    "DELETE FROM STATUS_COMBATE WHERE id_save = ?",
+                    "DELETE FROM SAVE_GERADOR WHERE id_save = ?",
+                    "DELETE FROM SAVE_UPGRADE WHERE id_save = ?",
+                    "DELETE FROM SLOT_SAVE WHERE id_save = ?"
+                };
+                for (String sql : deletes) {
+                    try (PreparedStatement receberParam = conector.prepareStatement(sql)) {
+                        receberParam.setInt(1, SAVE_UNICO_ID);
+                        receberParam.executeUpdate();
+                    }
                 }
+                conector.commit();
+            } catch (SQLException e) {
+                conector.rollback();
+                throw e;
+            } finally {
+                conector.setAutoCommit(true);
             }
-            conector.commit();
-        } catch (SQLException e) {
-            conector.rollback();
-            throw e;
-        } finally {
-            conector.setAutoCommit(true);
         }
     }
-}
 }
